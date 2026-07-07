@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Great Circle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14181D;
+    --panel: #1B2129;
+    --ink: #EDE7DA;
+    --muted: #8B94A1;
+    --line: #2A323D;
+    --red: #E24B4A;
+    --amber: #EFA327;
+    --green: #3FBF8F;
+    --sans: "Space Grotesk", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    height: 100dvh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .screen { height: 100dvh; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* ---------- Setup screen ---------- */
+  #setup { justify-content: center; align-items: center; padding: 24px; gap: 0; }
+  .brand { text-align: center; margin-bottom: 34px; }
+  .brand h1 { font-size: 34px; font-weight: 700; letter-spacing: 0.02em; }
+  .brand .arc {
+    width: 130px; height: 26px; margin: 10px auto 12px; display: block;
+  }
+  .brand p { color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 260px; margin: 0 auto; }
+  .card { width: 100%; max-width: 340px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
+  input[type=text] {
+    width: 100%; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; color: var(--ink); font-family: var(--sans);
+    font-size: 17px; padding: 13px 14px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--muted); }
+  #joinCode { font-family: var(--mono); letter-spacing: 0.35em; text-transform: uppercase; text-align: center; }
+  .btn {
+    width: 100%; padding: 15px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font-family: var(--sans);
+    font-size: 16px; font-weight: 500; cursor: pointer; margin-bottom: 10px;
+  }
+  .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; }
+  .or { text-align: center; color: var(--muted); font-size: 12px; margin: 6px 0 14px; letter-spacing: 0.1em; }
+  .notice {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 18px;
+  }
+  .notice b { color: var(--ink); font-weight: 500; }
+
+  /* ---------- Permission / share screen ---------- */
+  #gate { justify-content: center; align-items: center; padding: 24px; text-align: center; }
+  #gate h2 { font-size: 22px; margin-bottom: 10px; }
+  #gate p { color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 280px; margin-bottom: 26px; }
+  .code-chip {
+    font-family: var(--mono); font-size: 34px; letter-spacing: 0.3em;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 22px 14px 30px; margin-bottom: 8px;
+  }
+  .code-sub { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+
+  /* ---------- Main screen ---------- */
+  #main { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .half { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 6px 16px; min-height: 0; }
+  .half .who { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; text-align: center; margin-bottom: 2px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .dial-wrap { width: min(38vw, 168px); flex-shrink: 0; }
+  .dial-wrap svg { width: 100%; height: auto; display: block; }
+  .readouts { width: 128px; }
+  .box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 11px; margin-bottom: 7px;
+  }
+  .box .lbl { font-size: 11px; color: var(--muted); letter-spacing: 0.05em; }
+  .box .val { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .box .val small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .box.target .val { font-size: 16px; }
+  .hint { font-size: 12px; height: 15px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* Divider gauge — the signature */
+  .gauge { position: relative; padding: 13px 0; }
+  .gauge .bar { height: 4px; border-radius: 2px; background: var(--red); transition: margin 0.3s, background 0.3s; }
+  .gauge .bar.top { margin: 0 12% 5px; }
+  .gauge .bar.bot { margin: 0 12%; }
+  .gauge.fused .bar.top { margin: 0 6% 0; height: 5px; border-radius: 2px 2px 0 0; }
+  .gauge.fused .bar.bot { margin: 0 6%; height: 5px; border-radius: 0 0 2px 2px; }
+  .gauge .tag {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.14em; padding: 3px 14px;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--line); color: var(--muted);
+  }
+  .gauge.fused .tag { background: var(--green); border-color: var(--green); color: #0A2A1E; }
+
+  /* Footer strip */
+  .strip {
+    display: flex; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  .cell {
+    flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 6px; text-align: center;
+  }
+  .cell .lbl { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .cell .val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .cell.mode { cursor: pointer; }
+  .cell.mode .val { color: var(--ink); }
+  .cell.mode.about .val { color: var(--amber); }
+
+  .waiting { text-align: center; color: var(--muted); font-size: 14px; line-height: 1.7; }
+  .waiting .code-inline { font-family: var(--mono); font-size: 22px; letter-spacing: 0.25em; color: var(--ink); display: block; margin-top: 4px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 10px; padding: 10px 16px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity 0.3s; z-index: 50; max-width: 86vw; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<div class="screen active" id="setup">
+  <div class="brand">
+    <h1>Great Circle</h1>
+    <svg class="arc" viewBox="0 0 130 26" aria-hidden="true">
+      <path d="M6 22 Q65 -14 124 22" fill="none" stroke="#3FBF8F" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="6" cy="22" r="3.5" fill="#EDE7DA"/>
+      <circle cx="124" cy="22" r="3.5" fill="#EDE7DA"/>
+    </svg>
+    <p>Point your phones at each other — from across a park or across the planet.</p>
+  </div>
+  <div class="card">
+    <div class="field">
+      <label for="nameInput">Your name</label>
+      <input type="text" id="nameInput" maxlength="12" placeholder="Michael" autocomplete="off">
+    </div>
+    <button class="btn primary" id="createBtn">Create a session</button>
+    <div class="or">— or —</div>
+    <div class="field">
+      <label for="joinCode">Session code</label>
+      <input type="text" id="joinCode" maxlength="4" placeholder="····" autocomplete="off">
+    </div>
+    <button class="btn" id="joinBtn">Join session</button>
+    <div style="display:flex; gap:8px; margin-top:4px">
+      <select id="soloLoc" style="flex:1; background:var(--panel); border:1px solid var(--line); border-radius:10px; color:var(--ink); font-family:var(--sans); font-size:15px; padding:0 10px">
+        <option value="sydney">Sydney</option>
+        <option value="auckland">Auckland (nearly straight down)</option>
+        <option value="tokyo">Tokyo</option>
+        <option value="capetown">Cape Town</option>
+        <option value="newyork">New York</option>
+        <option value="reykjavik">Reykjavik</option>
+        <option value="paris">Paris</option>
+      </select>
+      <button class="btn" id="soloBtn" style="width:auto; flex:1; margin-bottom:0">Solo test</button>
+    </div>
+    <div class="notice" id="fbNotice" style="display:none">
+      <b>Firebase not configured yet.</b> Solo test works now. To pair two phones, paste your Firebase web config into the marked block at the top of this file's script and set the database rules shown in the setup guide.
+    </div>
+  </div>
+</div>
+
+<!-- ============ GATE ============ -->
+<div class="screen" id="gate">
+  <h2 id="gateTitle">Session ready</h2>
+  <div class="code-chip" id="gateCode">····</div>
+  <div class="code-sub" id="gateSub">Send this code to your partner</div>
+  <p>Great Circle needs your <b>compass</b> and <b>location</b>. Hold your phone flat, screen up, like a paper map — the top edge is your pointer.</p>
+  <div class="card">
+    <button class="btn primary" id="startBtn">Enable compass &amp; location</button>
+  </div>
+</div>
+
+<!-- ============ MAIN ============ -->
+<div class="screen" id="main" style="position:relative">
+  <button id="leaveBtn" style="position:absolute; top:calc(8px + env(safe-area-inset-top)); right:10px; z-index:10; background:var(--panel); border:1px solid var(--line); color:var(--muted); border-radius:14px; padding:5px 12px; font-family:var(--sans); font-size:12px; cursor:pointer">✕ Leave</button>
+  <div class="half" id="partnerHalf">
+    <div class="waiting" id="waitingMsg">
+      Waiting for your partner to join<span class="code-inline" id="waitCode"></span>
+    </div>
+    <div id="partnerUI" style="display:none">
+      <div class="who" id="partnerName">Partner</div>
+      <div class="row">
+        <div class="dial-wrap" id="partnerDial"></div>
+        <div class="readouts">
+          <div class="box"><div class="lbl">Facing</div><div class="val"><span id="pHead">—</span><small id="pCard"></small></div></div>
+          <div class="box target"><div class="lbl" id="pTargetLbl">Needs</div><div class="val" id="pTarget">—</div></div>
+        </div>
+      </div>
+      <div class="hint" id="pHint"></div>
+    </div>
+  </div>
+
+  <div class="gauge" id="gauge">
+    <div class="bar top" id="barTop"></div>
+    <div class="bar bot" id="barBot"></div>
+    <div class="tag" id="gaugeTag">SEARCHING</div>
+  </div>
+
+  <div class="half">
+    <div class="who" id="youName">You</div>
+    <div class="row">
+      <div class="dial-wrap" id="youDial"></div>
+      <div class="readouts">
+        <div class="box"><div class="lbl">Facing</div><div class="val"><span id="yHead">—</span><small id="yCard"></small></div></div>
+        <div class="box target"><div class="lbl" id="yTargetLbl">You need</div><div class="val" id="yTarget">—</div></div>
+      </div>
+    </div>
+    <div class="hint" id="yHint"></div>
+  </div>
+
+  <div class="strip">
+    <div class="cell"><div class="lbl">Distance</div><div class="val" id="distVal">—</div></div>
+    <div class="cell"><div class="lbl">Midpoint</div><div class="val" id="midVal">—</div></div>
+    <div class="cell mode" id="modeCell"><div class="lbl">Mode</div><div class="val" id="modeVal">Face to face</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* =====================================================================
+   FIREBASE CONFIG — PASTE YOURS HERE
+   Firebase console → Project settings → Your apps → Web app → Config.
+   These web keys are identifiers, not secrets — safe on GitHub Pages.
+   Until you paste them, "Solo test" still works fully offline.
+===================================================================== */
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE.firebaseapp.com",
+  databaseURL: "https://PASTE-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "PASTE",
+  appId: "PASTE"
+};
+/* ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const hasFirebase = !firebaseConfig.apiKey.startsWith("PASTE");
+let db = null;
+if (hasFirebase) { firebase.initializeApp(firebaseConfig); db = firebase.database(); }
+else { $("fbNotice").style.display = "block"; }
+
+/* ---------- state ---------- */
+const me = { id: "p" + Math.random().toString(36).slice(2, 9), name: "You", heading: null, lat: null, lng: null };
+const partner = { name: null, heading: null, lat: null, lng: null, ts: 0 };
+let sessionCode = null, sessionRef = null, mode = "face", solo = false, soloTimer = null;
+let aligned = false, headingSmooth = null, sensorsReady = false, pushTimer = null;
+
+/* ---------- helpers ---------- */
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const norm = a => ((a % 360) + 360) % 360;
+function angDiff(a, b) { let d = norm(b - a); return d > 180 ? d - 360 : d; } // signed shortest turn a→b
+function cardinal(a) { return ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(norm(a)/22.5)%16]; }
+function fmtDeg(a) { return String(Math.round(norm(a))).padStart(3,"0") + "\u00B0"; }
+function bearing(lat1, lon1, lat2, lon2) {
+  const f1 = rad(lat1), f2 = rad(lat2), dl = rad(lon2 - lon1);
+  const y = Math.sin(dl) * Math.cos(f2);
+  const x = Math.cos(f1)*Math.sin(f2) - Math.sin(f1)*Math.cos(f2)*Math.cos(dl);
+  return norm(deg(Math.atan2(y, x)));
+}
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371008.8, df = rad(lat2-lat1), dl = rad(lon2-lon1);
+  const a = Math.sin(df/2)**2 + Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dl/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function fmtDist(m) {
+  if (m == null) return "—";
+  if (m < 1000) return Math.round(m) + " m";
+  if (m < 100000) return (m/1000).toFixed(1) + " km";
+  return Math.round(m/1000).toLocaleString() + " km";
+}
+function statusOf(diff) { const d = Math.abs(diff); return d <= 10 ? "green" : d <= 30 ? "amber" : "red"; }
+const COLORS = { green: "#3FBF8F", amber: "#EFA327", red: "#E24B4A" };
+function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); }
+
+/* ---------- compass dial ---------- */
+function makeDial(container) {
+  container.innerHTML =
+    '<svg viewBox="0 0 200 200" role="img" aria-label="Compass dial">' +
+      '<circle cx="100" cy="100" r="95" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/>' +
+      '<g class="rose">' +
+        [...Array(72)].map((_, i) => {
+          const a = i * 5, major = a % 90 === 0, mid = a % 30 === 0;
+          const r1 = major ? 78 : mid ? 83 : 88;
+          const x1 = 100 + r1 * Math.sin(rad(a)), y1 = 100 - r1 * Math.cos(rad(a));
+          const x2 = 100 + 93 * Math.sin(rad(a)), y2 = 100 - 93 * Math.cos(rad(a));
+          return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? "var(--ink)" : "#4A5462"}" stroke-width="${major ? 2.5 : 1.2}"/>`;
+        }).join("") +
+        ["N","E","S","W"].map((c, i) => {
+          const a = i * 90, x = 100 + 62 * Math.sin(rad(a)), y = 100 - 62 * Math.cos(rad(a));
+          return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="17" font-weight="700" fill="${c === "N" ? "var(--ink)" : "var(--muted)"}" transform="rotate(${a} ${x} ${y})" style="font-family:var(--sans)">${c}</text>`;
+        }).join("") +
+        '<path class="wedge" d="M100 8 L91 30 L109 30 Z" fill="#3FBF8F"/>' +
+      '</g>' +
+      '<line x1="100" y1="6" x2="100" y2="34" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/>' +
+      '<circle cx="100" cy="100" r="4" fill="var(--ink)"/>' +
+      '<text x="100" y="122" text-anchor="middle" font-size="11" fill="var(--muted)" style="font-family:var(--sans)">top edge</text>' +
+    '</svg>';
+  return { rose: container.querySelector(".rose"), wedge: container.querySelector(".wedge") };
+}
+const youDial = makeDial($("youDial"));
+const partnerDial = makeDial($("partnerDial"));
+function setDial(dial, heading, target, status) {
+  if (heading == null) return;
+  dial.rose.setAttribute("transform", `rotate(${-heading} 100 100)`);
+  if (target != null) {
+    const w = target; // wedge sits at target bearing on the rose
+    dial.wedge.setAttribute("transform", `rotate(${w} 100 100)`);
+    dial.wedge.setAttribute("fill", COLORS[status] || "#3FBF8F");
+    dial.wedge.style.display = "";
+  } else dial.wedge.style.display = "none";
+}
+
+/* ---------- sensors ---------- */
+function startCompass() {
+  const handle = e => {
+    let h = null;
+    if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;           // iOS
+    else if (e.alpha != null && (e.absolute || e.type === "deviceorientationabsolute")) h = norm(360 - e.alpha); // Android
+    if (h == null) return;
+    if (headingSmooth == null) headingSmooth = h;
+    else headingSmooth = norm(headingSmooth + angDiff(headingSmooth, h) * 0.25);
+    me.heading = headingSmooth;
+  };
+  if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", handle);
+  window.addEventListener("deviceorientation", handle);
+}
+async function requestSensors() {
+  if (sensorsReady) return true;
+  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
+    try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== "granted") { toast("Compass permission was declined"); return false; } }
+    catch { toast("Compass permission was declined"); return false; }
+  }
+  startCompass();
+  navigator.geolocation.watchPosition(
+    p => { me.lat = p.coords.latitude; me.lng = p.coords.longitude; },
+    () => toast("Location unavailable — check permissions"),
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+  );
+  if ("wakeLock" in navigator) { try { await navigator.wakeLock.request("screen"); } catch {} }
+  sensorsReady = true;
+  return true;
+}
+
+/* ---------- session plumbing ---------- */
+function newCode() { const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.remove("active")); $(id).classList.add("active"); }
+
+function connectSession(code) {
+  sessionRef = db.ref("sessions/" + code);
+  const meRef = sessionRef.child("players/" + me.id);
+  meRef.onDisconnect().remove();
+  sessionRef.child("mode").on("value", s => { const v = s.val(); if (v && v !== mode) { mode = v; renderModeCell(); } });
+  sessionRef.child("players").on("value", s => {
+    const players = s.val() || {};
+    const otherId = Object.keys(players).find(k => k !== me.id);
+    if (otherId) {
+      const o = players[otherId];
+      partner.name = o.name; partner.heading = o.heading; partner.lat = o.lat; partner.lng = o.lng; partner.ts = o.ts || 0;
+    } else { partner.name = null; }
+  });
+  pushTimer = setInterval(() => {
+    if (!solo) meRef.set({ name: me.name, heading: me.heading, lat: me.lat, lng: me.lng, ts: Date.now() });
+  }, 500);
+}
+
+/* ---------- leave / reset ---------- */
+function leaveSession() {
+  if (soloTimer) { clearInterval(soloTimer); soloTimer = null; }
+  if (pushTimer) { clearInterval(pushTimer); pushTimer = null; }
+  if (sessionRef) {
+    sessionRef.child("players/" + me.id).remove();
+    sessionRef.child("players").off();
+    sessionRef.child("mode").off();
+    sessionRef = null;
+  }
+  solo = false; sessionCode = null; aligned = false; mode = "face";
+  partner.name = null; partner.heading = null; partner.lat = null; partner.lng = null; partner.ts = 0;
+  renderModeCell();
+  show("setup");
+}
+
+/* ---------- solo mode ---------- */
+const SOLO_SPOTS = {
+  sydney:    { name: "Aussie Paul",    lat: -33.8688, lng: 151.2093 },
+  auckland:  { name: "Kiwi Kev",       lat: -36.8485, lng: 174.7633 },
+  tokyo:     { name: "Tokyo Taro",     lat: 35.6762,  lng: 139.6503 },
+  capetown:  { name: "Cape Clara",     lat: -33.9249, lng: 18.4241 },
+  newyork:   { name: "Brooklyn Beth",  lat: 40.7128,  lng: -74.0060 },
+  reykjavik: { name: "Reykjavik Runa", lat: 64.1466,  lng: -21.9426 },
+  paris:     { name: "Paris Pierre",   lat: 48.8566,  lng: 2.3522 }
+};
+function startSolo() {
+  solo = true;
+  const spot = SOLO_SPOTS[$("soloLoc").value] || SOLO_SPOTS.sydney;
+  partner.name = spot.name;
+  partner.lat = spot.lat; partner.lng = spot.lng;
+  let wobble = 0;
+  soloTimer = setInterval(() => {
+    if (me.lat == null) return;
+    wobble += 0.09;
+    let t = bearing(partner.lat, partner.lng, me.lat, me.lng);
+    if (mode === "about") t = norm(t + 180);
+    partner.heading = norm(t + Math.sin(wobble) * 6);
+    partner.ts = Date.now();
+  }, 300);
+}
+
+/* ---------- mode toggle ---------- */
+function renderModeCell() {
+  $("modeVal").textContent = mode === "face" ? "Face to face" : "About face";
+  $("modeCell").classList.toggle("about", mode === "about");
+  $("yTargetLbl").textContent = "You need";
+  $("pTargetLbl").textContent = "Needs";
+}
+$("modeCell").addEventListener("click", () => {
+  mode = mode === "face" ? "about" : "face";
+  renderModeCell();
+  if (sessionRef) sessionRef.child("mode").set(mode);
+  toast(mode === "face" ? "Face to face — shortest way round" : "About face — the long way round the Earth");
+});
+
+/* ---------- main render loop ---------- */
+function tick() {
+  requestAnimationFrame(tick);
+  $("yHead").textContent = me.heading != null ? fmtDeg(me.heading) : "—";
+  $("yCard").textContent = me.heading != null ? cardinal(me.heading) : "";
+
+  const havePartner = partner.name != null && (solo || Date.now() - partner.ts < 8000);
+  $("waitingMsg").style.display = havePartner ? "none" : "";
+  $("partnerUI").style.display = havePartner ? "" : "none";
+
+  const haveGeo = me.lat != null && partner.lat != null && havePartner;
+  let yStatus = "red", pStatus = "red";
+
+  if (haveGeo) {
+    let yTarget = bearing(me.lat, me.lng, partner.lat, partner.lng);
+    let pTarget = bearing(partner.lat, partner.lng, me.lat, me.lng);
+    if (mode === "about") { yTarget = norm(yTarget + 180); pTarget = norm(pTarget + 180); }
+
+    $("yTarget").textContent = fmtDeg(yTarget) + " " + cardinal(yTarget);
+    $("pTarget").textContent = fmtDeg(pTarget) + " " + cardinal(pTarget);
+
+    if (me.heading != null) {
+      const d = angDiff(me.heading, yTarget);
+      yStatus = statusOf(d);
+      $("yHint").textContent = Math.abs(d) <= 3 ? "hold it there" : (d > 0 ? "turn right " : "turn left ") + Math.abs(Math.round(d)) + "\u00B0";
+      setDial(youDial, me.heading, yTarget, yStatus);
+    }
+    if (partner.heading != null) {
+      const d = angDiff(partner.heading, pTarget);
+      pStatus = statusOf(d);
+      $("pHead").textContent = fmtDeg(partner.heading);
+      $("pCard").textContent = cardinal(partner.heading);
+      $("pHint").textContent = Math.abs(d) <= 3 ? "holding steady" : "needs " + (d > 0 ? "right " : "left ") + Math.abs(Math.round(d)) + "\u00B0";
+      setDial(partnerDial, partner.heading, pTarget, pStatus);
+    }
+    $("partnerName").textContent = partner.name;
+
+    const dist = haversine(me.lat, me.lng, partner.lat, partner.lng);
+    $("distVal").textContent = fmtDist(mode === "about" ? 40030174 - dist : dist);
+    $("midVal").textContent = fmtDist((mode === "about" ? 40030174 - dist : dist) / 2);
+  } else {
+    $("yTarget").textContent = "—"; $("pTarget").textContent = "—";
+    $("distVal").textContent = "—"; $("midVal").textContent = "—";
+    if (me.heading != null) setDial(youDial, me.heading, null, null);
+  }
+
+  /* gauge */
+  const worst = { red: 0, amber: 1, green: 2 };
+  $("barTop").style.background = COLORS[pStatus];
+  $("barBot").style.background = COLORS[yStatus];
+  const nowAligned = yStatus === "green" && pStatus === "green";
+  $("gauge").classList.toggle("fused", nowAligned);
+  $("gaugeTag").textContent = nowAligned ? "ALIGNED" : !haveGeo ? "SEARCHING" : (worst[yStatus] < worst[pStatus] ? "TURN" : worst[pStatus] < worst[yStatus] ? "PARTNER TURNING" : "CLOSING IN");
+  if (nowAligned && !aligned && navigator.vibrate) navigator.vibrate([80, 60, 160]);
+  aligned = nowAligned;
+}
+
+/* ---------- wiring ---------- */
+function getName() { return ($("nameInput").value.trim() || "Anonymous").slice(0, 12); }
+
+$("createBtn").addEventListener("click", () => {
+  if (!hasFirebase) { toast("Paste your Firebase config first — or use Solo test"); return; }
+  me.name = getName();
+  sessionCode = newCode();
+  $("gateTitle").textContent = "Session ready";
+  $("gateCode").textContent = sessionCode;
+  $("gateSub").textContent = "Send this code to your partner";
+  show("gate");
+});
+$("joinBtn").addEventListener("click", () => {
+  if (!hasFirebase) { toast("Paste your Firebase config first — or use Solo test"); return; }
+  const c = $("joinCode").value.trim().toUpperCase();
+  if (c.length !== 4) { toast("Codes are 4 characters"); return; }
+  me.name = getName();
+  sessionCode = c;
+  $("gateTitle").textContent = "Joining " + c;
+  $("gateCode").textContent = c;
+  $("gateSub").textContent = "Almost there";
+  show("gate");
+});
+$("soloBtn").addEventListener("click", () => {
+  me.name = getName();
+  sessionCode = null;
+  const spot = SOLO_SPOTS[$("soloLoc").value] || SOLO_SPOTS.sydney;
+  $("gateTitle").textContent = "Solo test";
+  $("gateCode").textContent = "SOLO";
+  $("gateSub").textContent = "A patient " + spot.name + " awaits";
+  show("gate");
+});
+$("leaveBtn").addEventListener("click", leaveSession);
+$("startBtn").addEventListener("click", async () => {
+  const ok = await requestSensors();
+  if (!ok) return;
+  if (sessionCode) { connectSession(sessionCode); $("waitCode").textContent = sessionCode; }
+  else startSolo();
+  $("youName").textContent = me.name + " — you";
+  renderModeCell();
+  show("main");
+});
+
+tick();
+</script>
+</body>
+</html>
